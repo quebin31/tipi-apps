@@ -1,31 +1,59 @@
-# Example App Store Template
+# tipi-apps
 
-This repository serves as a template for creating your own custom app store for the Runtipi platform. Use this as a starting point to create and share your own collection of applications.
+A small custom app store for [Runtipi](https://runtipi.io). It packages self-hosted apps that are not (yet) in the official [Runtipi app store](https://github.com/runtipi/runtipi-appstore), starting with third-party web frontends for [Firefly III](https://www.firefly-iii.org/).
 
-## Repository Structure
+The apps are generic: nothing in this repository is tied to a particular server. Everything instance-specific (URLs, tokens, passwords) is asked for in the install form.
 
-- **apps/**: Contains individual app directories
+## Apps
 
-  - Each app has its own folder (e.g., `whoami/`) with the following structure:
-    - `config.json`: App configuration file
-    - `docker-compose.json`: Docker setup for the app
-    - `metadata/`: Contains app visuals and descriptions
-      - `description.md`: Markdown description of the app
-      - `logo.jpg`: App logo image
+| App | Description | Image | Port |
+|---|---|---|---|
+| [Firefly Pico](apps/firefly-pico/metadata/description.md) | Mobile-first companion app for Firefly III with quick entry, templates and an optional AI assistant. | [`cioraneanu/firefly-pico`](https://github.com/cioraneanu/firefly-pico) | 12730 |
+| [Money](apps/firefly-money/metadata/description.md) | Fast, phone-first Firefly III frontend with quick add, forecasts and Apple Pay logging. | [`ghcr.io/muffy0906/firefly-money`](https://github.com/Muffy0906/firefly-money) | 12731 |
 
-- **tests/**: Contains test files for the app store
+Both apps need a running Firefly III instance and a Firefly III Personal Access Token (Firefly III → Options → Profile → OAuth). If Firefly III is installed from a Runtipi store, point the apps at its internal address `http://firefly-iii_<store-slug>-firefly-iii-1:8080`; see each app's description for details.
 
-  - `apps.test.ts`: Test suite for validating apps
+The ports were chosen to not clash with any app in the official Runtipi store.
 
-## Getting Started
+## Adding this store to Runtipi
 
-This repository is intended to serve as a template for creating your own app store. Follow these steps to get started:
+Requires Runtipi 4.5.0 or newer.
 
-1. Click the "Use this template" button to create a new repository based on this template
-2. Customize the apps or add your own app folders in the `apps/` directory
-3. Test your app store by using it with Runtipi
+1. In Runtipi, open **Settings → App Stores** and click **Add App Store**.
+2. Enter the URL `https://github.com/quebin31/tipi-apps` and a name of your choice.
+3. Save. The apps appear in the App Store, next to the official ones.
 
-## Documentation
+To pick up new apps or updates later, use **Update App Stores** on the same settings page.
 
-For detailed instructions on creating your own app store, please refer to the official guide:
-[Create Your Own App Store Guide](https://runtipi.io/docs/guides/create-your-own-app-store)
+## Repository structure
+
+```
+apps/
+  <app-id>/                 # folder name = "id" in config.json
+    config.json             # app metadata and install form fields
+    docker-compose.yml      # schema v2 compose file with x-runtipi metadata
+    data/                   # optional: copied into the app's data folder on install
+    metadata/
+      description.md        # shown on the app page
+      logo.jpg              # square logo
+__tests__/                  # bun test suite validating every app
+scripts/update-config.ts    # keeps config.json in sync when Renovate bumps an image
+renovate.json               # Renovate config tracking the pinned image tags
+```
+
+See the Runtipi docs for the file formats: [config.json](https://runtipi.io/docs/reference/config-json), [dynamic compose](https://runtipi.io/docs/reference/dynamic-compose) and [creating your own app store](https://runtipi.io/docs/guides/create-your-own-app-store).
+
+## Development
+
+```sh
+bun install
+bun test
+```
+
+The tests check that every app has the required files, that `config.json` and `docker-compose.yml` follow Runtipi's schemas, that images are pinned to a version (never `latest`) matching `config.json`'s `version`, and that ports are unique. They also run in CI on every pull request.
+
+[Renovate](https://docs.renovatebot.com/) runs nightly (`.github/workflows/renovate.yml`) and opens a pull request when a newer image tag is published; `scripts/update-config.ts` then bumps `version`, `tipi_version` and `updated_at` in the app's `config.json`.
+
+## License
+
+The packaging in this repository is released under the terms in [LICENSE](LICENSE). Each app is distributed under its own upstream license (see its description).
