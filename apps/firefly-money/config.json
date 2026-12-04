@@ -1,0 +1,54 @@
+{
+  "name": "Money",
+  "id": "firefly-money",
+  "available": true,
+  "short_desc": "Fast, phone-first frontend for Firefly III with quick add, forecasts and Apple Pay logging.",
+  "author": "Muffy0906",
+  "port": 12731,
+  "categories": ["finance"],
+  "description": "Money is a modern, mobile-friendly web frontend for Firefly III. It runs as a single nginx container that serves the app and proxies the Firefly III API, keeping your Personal Access Token on the server behind a dashboard password.",
+  "tipi_version": 1,
+  "version": "2.8.1",
+  "source": "https://github.com/Muffy0906/firefly-money",
+  "website": "https://muffy0906.github.io/firefly-money/",
+  "exposable": true,
+  "dynamic_config": true,
+  "min_tipi_version": "4.5.0",
+  "supported_architectures": ["arm64", "amd64"],
+  "form_fields": [
+    {
+      "type": "text",
+      "label": "Firefly III URL",
+      "placeholder": "http://firefly-iii_<store-slug>-firefly-iii-1:8080",
+      "hint": "Address Money uses to reach Firefly III, without a trailing slash. Also used for the sidebar's \"Open Firefly III\" link (see the app description).",
+      "required": true,
+      "regex": "^https?://[^\\s$'\"]*[^\\s$'\"/]$",
+      "pattern_error": "Enter an http:// or https:// URL without spaces, quotes, '$' or a trailing slash.",
+      "env_variable": "FIREFLY_URL"
+    },
+    {
+      "type": "password",
+      "label": "Firefly III Personal Access Token",
+      "hint": "Create it in Firefly III under Options → Profile → OAuth → Personal Access Tokens. It stays inside the container.",
+      "required": true,
+      "min": 1,
+      "max": 8192,
+      "regex": "^[^\\s$'\"]+$",
+      "pattern_error": "Paste the token exactly as Firefly III shows it (no spaces, quotes or '$').",
+      "env_variable": "FIREFLY_TOKEN"
+    },
+    {
+      "type": "password",
+      "label": "Dashboard password",
+      "hint": "Password for the Money sign-in screen (at least 12 characters). Changing it signs every device out.",
+      "required": true,
+      "min": 12,
+      "max": 128,
+      "regex": "^[^\\s$'\"]{12,128}$",
+      "pattern_error": "Use 12 to 128 characters without spaces, quotes or '$'.",
+      "env_variable": "DASH_PASSWORD"
+    }
+  ],
+  "created_at": 1796345183160,
+  "updated_at": 1796345183160
+}
