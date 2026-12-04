@@ -1,0 +1,34 @@
+services:
+  firefly-pico:
+    image: cioraneanu/firefly-pico:1.13.1
+    environment:
+      - FIREFLY_URL=${FIREFLY_URL}
+      - TZ=${TZ}
+      # Dedicated env name: Runtipi derives "random" values from the variable name, so a plain
+      # APP_KEY field would get the same value as every other app's APP_KEY (e.g. Firefly III's).
+      - APP_KEY=${FIREFLY_PICO_APP_KEY}
+      # The image ships APP_ENV=local / APP_DEBUG=true, which leaves the Horizon dashboard
+      # (/horizon) open to anyone and shows stack traces. Run it as a production app instead.
+      - APP_ENV=production
+      - APP_DEBUG=false
+      # Optional assistant settings. Unset fields become empty strings, which Pico treats as
+      # "not configured" and replaces with its built-in defaults.
+      - ASSISTANT_LLM_ENDPOINT=${ASSISTANT_LLM_ENDPOINT:-}
+      - ASSISTANT_LLM_MODEL=${ASSISTANT_LLM_MODEL:-}
+      - ASSISTANT_LLM_API_KEY=${ASSISTANT_LLM_API_KEY:-}
+      - ASSISTANT_TRANSCRIPTION_ENDPOINT=${ASSISTANT_TRANSCRIPTION_ENDPOINT:-}
+      - ASSISTANT_TRANSCRIPTION_MODEL=${ASSISTANT_TRANSCRIPTION_MODEL:-}
+      - ASSISTANT_TRANSCRIPTION_API_KEY=${ASSISTANT_TRANSCRIPTION_API_KEY:-}
+      - ASSISTANT_TRANSCRIPTION_LANGUAGE=${ASSISTANT_TRANSCRIPTION_LANGUAGE:-}
+      - ASSISTANT_ALLOW_PRIVATE_ENDPOINTS=${ASSISTANT_ALLOW_PRIVATE_ENDPOINTS:-false}
+    volumes:
+      # Both folders are shipped in this app's data/ directory so Runtipi creates them (world-writable)
+      # before the first start; the image runs as the non-root www-data user.
+      - ${APP_DATA_DIR}/data/db:/var/www/html/database/data
+      - ${APP_DATA_DIR}/data/icons:/var/www/html/storage/app/custom-icons
+    x-runtipi:
+      is_main: true
+      internal_port: 80
+
+x-runtipi:
+  schema_version: 2

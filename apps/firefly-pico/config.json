@@ -1,0 +1,116 @@
+{
+  "name": "Firefly Pico",
+  "id": "firefly-pico",
+  "available": true,
+  "short_desc": "Mobile-first companion web app for adding and browsing Firefly III transactions.",
+  "author": "cioraneanu",
+  "port": 12730,
+  "categories": ["finance"],
+  "description": "Firefly Pico is a self-hosted, mobile-friendly companion app for Firefly III. It focuses on fast transaction entry (templates, quick-add, voice assistant) and talks to your existing Firefly III instance through its API.",
+  "tipi_version": 1,
+  "version": "1.13.1",
+  "source": "https://github.com/cioraneanu/firefly-pico",
+  "website": "https://github.com/cioraneanu/firefly-pico-docs",
+  "exposable": true,
+  "dynamic_config": true,
+  "min_tipi_version": "4.5.0",
+  "supported_architectures": ["arm64", "amd64"],
+  "form_fields": [
+    {
+      "type": "text",
+      "label": "Firefly III URL",
+      "placeholder": "http://firefly-iii_<store-slug>-firefly-iii-1:8080",
+      "hint": "Address the Pico server uses to reach Firefly III, without a trailing slash. An internal Docker address works (see the app description).",
+      "required": true,
+      "regex": "^https?://[^\\s$'\"]*[^\\s$'\"/]$",
+      "pattern_error": "Enter an http:// or https:// URL without spaces, quotes, '$' or a trailing slash.",
+      "env_variable": "FIREFLY_URL"
+    },
+    {
+      "type": "random",
+      "label": "Encryption key",
+      "min": 32,
+      "max": 32,
+      "env_variable": "FIREFLY_PICO_APP_KEY"
+    },
+    {
+      "type": "text",
+      "label": "Assistant LLM endpoint (optional)",
+      "placeholder": "https://api.openai.com/v1/chat/completions",
+      "hint": "OpenAI-compatible chat completions URL for the server-wide assistant. Leave empty to use the default endpoint shown here.",
+      "required": false,
+      "regex": "^https?://[^\\s$'\"]+$",
+      "pattern_error": "Enter an http:// or https:// URL without spaces, quotes or '$'.",
+      "env_variable": "ASSISTANT_LLM_ENDPOINT"
+    },
+    {
+      "type": "text",
+      "label": "Assistant LLM model (optional)",
+      "placeholder": "gpt-4o-mini",
+      "hint": "Model name sent to the LLM endpoint. Leave empty to use gpt-4o-mini.",
+      "required": false,
+      "regex": "^[^\\s$'\"]+$",
+      "pattern_error": "The model name must not contain spaces, quotes or '$'.",
+      "env_variable": "ASSISTANT_LLM_MODEL"
+    },
+    {
+      "type": "password",
+      "label": "Assistant LLM API key (optional)",
+      "hint": "The assistant is only enabled server-wide when an endpoint or API key is set. Users can also configure their own connection in Pico's settings.",
+      "required": false,
+      "max": 1024,
+      "regex": "^[^\\s$'\"]+$",
+      "pattern_error": "The API key must not contain spaces, quotes or '$'.",
+      "env_variable": "ASSISTANT_LLM_API_KEY"
+    },
+    {
+      "type": "text",
+      "label": "Assistant transcription endpoint (optional)",
+      "placeholder": "https://api.openai.com/v1/audio/transcriptions",
+      "hint": "OpenAI-compatible audio transcription URL used for voice input. Leave empty to use the default endpoint shown here.",
+      "required": false,
+      "regex": "^https?://[^\\s$'\"]+$",
+      "pattern_error": "Enter an http:// or https:// URL without spaces, quotes or '$'.",
+      "env_variable": "ASSISTANT_TRANSCRIPTION_ENDPOINT"
+    },
+    {
+      "type": "text",
+      "label": "Assistant transcription model (optional)",
+      "placeholder": "gpt-4o-mini-transcribe",
+      "hint": "Leave empty to use gpt-4o-mini-transcribe.",
+      "required": false,
+      "regex": "^[^\\s$'\"]+$",
+      "pattern_error": "The model name must not contain spaces, quotes or '$'.",
+      "env_variable": "ASSISTANT_TRANSCRIPTION_MODEL"
+    },
+    {
+      "type": "password",
+      "label": "Assistant transcription API key (optional)",
+      "required": false,
+      "max": 1024,
+      "regex": "^[^\\s$'\"]+$",
+      "pattern_error": "The API key must not contain spaces, quotes or '$'.",
+      "env_variable": "ASSISTANT_TRANSCRIPTION_API_KEY"
+    },
+    {
+      "type": "text",
+      "label": "Assistant transcription language (optional)",
+      "placeholder": "en",
+      "hint": "ISO-639-1 language code (e.g. en, de, ro). Leave empty to let the transcription service detect it.",
+      "required": false,
+      "regex": "^[A-Za-z]{2,3}([-_][A-Za-z0-9]+)?$",
+      "pattern_error": "Enter a language code such as en, de or ro-RO.",
+      "env_variable": "ASSISTANT_TRANSCRIPTION_LANGUAGE"
+    },
+    {
+      "type": "boolean",
+      "label": "Allow private assistant endpoints",
+      "hint": "Lets users point their own assistant connection at LAN/private addresses (e.g. a local Ollama). The server-wide endpoints above are never restricted.",
+      "required": false,
+      "default": false,
+      "env_variable": "ASSISTANT_ALLOW_PRIVATE_ENDPOINTS"
+    }
+  ],
+  "created_at": 1796345183160,
+  "updated_at": 1796345183160
+}
