@@ -1,6 +1,20 @@
 services:
   firefly-money:
     image: ghcr.io/muffy0906/firefly-money:2.8.1
+    # nginx requires a js_shared_dict_zone of at least 8 pages of RAM. The
+    # image hardcodes `zone=money_pages:64k` (the 4K-page minimum) and aborts
+    # startup with `zone "zone=money_pages:64k" is too small` on hosts with
+    # 16K memory pages (the Raspberry Pi 5 default), restart-looping the app.
+    # The container entrypoint renders conf.d/default.conf before handing over
+    # to this command, so patching the zone here covers both page sizes: 128k
+    # is valid on 4K- and 16K-page hosts alike. Drop this override once the
+    # upstream image ships a fixed zone size.
+    command:
+      - /bin/sh
+      - -c
+      - |-
+        sed -i 's/zone=money_pages:64k/zone=money_pages:128k/' /etc/nginx/conf.d/default.conf || true
+        exec nginx -g 'daemon off;'
     environment:
       - FIREFLY_URL=${FIREFLY_URL}
       - FIREFLY_TOKEN=${FIREFLY_TOKEN}
