@@ -7,22 +7,19 @@ services:
     # 16K memory pages (the Raspberry Pi 5 default), restart-looping the app.
     #
     # The stock entrypoint only applies its /docker-entrypoint.d configuration
-    # (which renders conf.d/default.conf from the template) when invoked with
-    # `nginx` as the first argument, so a `command` wrapper cannot patch the
-    # rendered file. Instead, patch the *template* and then hand over to the
-    # stock entrypoint, which renders the patched template as usual: 128k is
-    # valid on 4K- and 16K-page hosts alike. Drop this override once the
-    # upstream image ships a fixed zone size.
+    # (which renders conf.d/default.conf from the template) when it is invoked
+    # with `nginx` as the first argument, so a `command` wrapper cannot patch
+    # the rendered file. Instead, patch the *template* and then invoke the
+    # stock entrypoint explicitly with the image's stock `nginx -g daemon off;`
+    # command, which renders the patched template as usual: 128k is valid on
+    # 4K- and 16K-page hosts alike. Drop this override once the upstream image
+    # ships a fixed zone size.
     entrypoint:
       - /bin/sh
       - -ec
       - |
         sed -i 's/zone=money_pages:64k/zone=money_pages:128k/' /etc/nginx/templates/default.conf.template 2>/dev/null || true
-        exec /docker-entrypoint.sh "$@"
-    command:
-      - nginx
-      - -g
-      - daemon off;
+        exec /docker-entrypoint.sh nginx -g 'daemon off;'
     environment:
       - FIREFLY_URL=${FIREFLY_URL}
       - FIREFLY_TOKEN=${FIREFLY_TOKEN}

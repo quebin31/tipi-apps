@@ -7,7 +7,7 @@
   "port": 12731,
   "categories": ["finance"],
   "description": "Money is a modern, mobile-friendly web frontend for Firefly III. It runs as a single nginx container that serves the app and proxies the Firefly III API, keeping your Personal Access Token on the server behind a dashboard password.",
-  "tipi_version": 3,
+  "tipi_version": 4,
   "version": "2.8.1",
   "source": "https://github.com/Muffy0906/firefly-money",
   "website": "https://muffy0906.github.io/firefly-money/",
@@ -50,5 +50,5 @@
     }
   ],
   "created_at": 1796345183160,
-  "updated_at": 1796476507306
+  "updated_at": 1796476646902
 }
