@@ -32,7 +32,7 @@
       "placeholder": "https://ledgerly.example.com",
       "hint": "The exact https:// address(es) you open Ledgerly at, without a path. Runtipi's local address (https://ledgerly.<local-domain>) and an exposed domain both work; separate several addresses with commas. Ledgerly refuses http:// addresses other than localhost.",
       "required": true,
-      "regex": "^https:\\/\\/[^,\\s$'\"\\/]+(,[^,\\s$'\"\\/]+)*$",
+      "regex": "^https:\\/\\/[^,\\s$'\"\\/]+(,https:\\/\\/[^,\\s$'\"\\/]+)*$",
       "pattern_error": "Enter one or more https:// addresses (comma-separated) without spaces, quotes, '$', paths or trailing slashes.",
       "env_variable": "LEDGERLY_ORIGIN"
     },
@@ -66,5 +66,5 @@
     }
   ],
   "created_at": 1796523423826,
-  "updated_at": 1796523423826
+  "updated_at": 1796523631055
 }
