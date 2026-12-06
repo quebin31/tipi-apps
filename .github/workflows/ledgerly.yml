@@ -42,10 +42,16 @@ jobs:
     steps:
       - name: Resolve upstream tag and image
         id: resolve
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           tag="${{ inputs.tag }}"
           if [ -z "$tag" ]; then
-            tag="$(curl -fsSL https://api.github.com/repos/VCodeRuss/ledgerly/releases/latest | jq -r .tag_name)"
+            tag="$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" https://api.github.com/repos/VCodeRuss/ledgerly/releases/latest | jq -r .tag_name)"
+          fi
+          if [ -z "$tag" ] || [ "$tag" = "null" ]; then
+            echo "Could not resolve the latest upstream release tag." >&2
+            exit 1
           fi
           case "$tag" in v*) version="${tag#v}";; *) version="$tag";; esac
           image="ghcr.io/$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')/ledgerly"
