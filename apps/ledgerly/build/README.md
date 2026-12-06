@@ -17,6 +17,11 @@ It changes four files (v1.3.0):
 - `app/api/session/connect/route.ts` — `back()` and its redirects use
   `appOriginFor(request)`, so the browser stays on the host it came from.
 - `app/api/session/disconnect/route.ts` — same for its redirect.
+- `Dockerfile` — the built-in healthcheck sends its request with
+  `Host: LEDGERLY_ORIGIN.split(",")[0]` instead of the whole (possibly
+  comma-separated) variable. Without this, a multi-origin setup makes every
+  health check fail with 403, and Traefik drops the container (its Docker
+  provider ignores unhealthy containers), which shows up as a bare 404.
 
 Everything else is upstream. The image is built by
 `.github/workflows/ledgerly.yml` from the upstream release tag with this

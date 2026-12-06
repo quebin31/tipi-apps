@@ -22,6 +22,11 @@ on:
         description: "Upstream tag to build (e.g. v1.3.0). Empty = latest release."
         required: false
         default: ""
+      force:
+        description: "Rebuild even if the version is already published"
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: read
@@ -51,7 +56,9 @@ jobs:
       - name: Skip if this version is already published
         id: check
         run: |
-          if docker manifest inspect "${{ steps.resolve.outputs.image }}:${{ steps.resolve.outputs.version }}" >/dev/null 2>&1; then
+          if [ "${{ inputs.force }}" = "true" ]; then
+            echo "skip=false" | tee -a "$GITHUB_OUTPUT"
+          elif docker manifest inspect "${{ steps.resolve.outputs.image }}:${{ steps.resolve.outputs.version }}" >/dev/null 2>&1; then
             echo "skip=true" | tee -a "$GITHUB_OUTPUT"
           else
             echo "skip=false" | tee -a "$GITHUB_OUTPUT"
@@ -119,13 +126,17 @@ jobs:
             "$image"
           cleanup() { docker logs smoke || true; docker rm -f smoke >/dev/null || true; }
           trap cleanup ERR
+          # The image's healthcheck uses the first listed origin; with the
+          # two-origin config below it must reach "healthy" (this is what
+          # makes Traefik route the container).
           for i in $(seq 1 40); do
-            sleep 2
-            code="$(curl -s -o /dev/null -w '%{http_code}' -H 'Host: localhost:3001' http://127.0.0.1:3001/)"
-            if [ "$code" = 200 ]; then break; fi
+            sleep 3
+            h="$(docker inspect --format '{{.State.Health.Status}}' smoke)"
+            if [ "$h" = healthy ]; then break; fi
           done
-          test "$code" = 200 || { echo "Ledgerly did not come up"; false; }
+          test "$h" = healthy || { echo "container did not become healthy"; false; }
           # The patch: every listed origin is served.
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Host: localhost:3001' http://127.0.0.1:3001/)" = 200
           test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Host: 127.0.0.1:3001' http://127.0.0.1:3001/)" = 200
           # Upstream behavior that must not regress: unlisted hosts are rejected.
           test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Host: evil.example' http://127.0.0.1:3001/)" = 403
