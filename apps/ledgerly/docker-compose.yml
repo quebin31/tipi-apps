@@ -1,0 +1,25 @@
+services:
+  ledgerly:
+    # Modified build (multi-origin support); built from upstream v1.3.0 plus
+    # apps/ledgerly/build/multi-origin.patch by .github/workflows/ledgerly.yml.
+    # See the app description for what that changes.
+    image: ghcr.io/quebin31/ledgerly:1.3.0
+    init: true
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      - NODE_ENV=production
+      - DEMO=0
+      - LEDGERLY_SESSION_SECRET=${LEDGERLY_SESSION_SECRET}
+      - LEDGERLY_ORIGIN=${LEDGERLY_ORIGIN}
+      - FIREFLY_URL=${FIREFLY_URL}
+      # Optional; Ledgerly falls back to FIREFLY_URL when empty.
+      - FIREFLY_PUBLIC_URL=${FIREFLY_PUBLIC_URL:-}
+      - DATA_IMPORTER_URL=${DATA_IMPORTER_URL:-}
+      - TZ=${TZ}
+    x-runtipi:
+      is_main: true
+      internal_port: 3000
+
+x-runtipi:
+  schema_version: 2

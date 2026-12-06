@@ -10,8 +10,9 @@ The apps are generic: nothing in this repository is tied to a particular server.
 |---|---|---|---|
 | [Firefly Pico](apps/firefly-pico/metadata/description.md) | Mobile-first companion app for Firefly III with quick entry, templates and an optional AI assistant. | [`cioraneanu/firefly-pico`](https://github.com/cioraneanu/firefly-pico) | 12730 |
 | [Money](apps/firefly-money/metadata/description.md) | Fast, phone-first Firefly III frontend with quick add, forecasts and Apple Pay logging. | [`ghcr.io/muffy0906/firefly-money`](https://github.com/Muffy0906/firefly-money) | 12731 |
+| [Ledgerly](apps/ledgerly/metadata/description.md) | Accounting-first Firefly III frontend with a redesigned dashboard and guided workflows. | [`ghcr.io/quebin31/ledgerly`](https://github.com/VCodeRuss/ledgerly) (modified build) | 12732 |
 
-Both apps need a running Firefly III instance and a Firefly III Personal Access Token (Firefly III → Options → Profile → OAuth). If Firefly III is installed from a Runtipi store, point the apps at its internal address `http://firefly-iii_<store-slug>-firefly-iii-1:8080`; see each app's description for details.
+All three apps need a running Firefly III instance and a Firefly III Personal Access Token (Firefly III → Options → Profile → OAuth). If Firefly III is installed from a Runtipi store, point the apps at its internal address `http://firefly-iii_<store-slug>-firefly-iii-1:8080`; see each app's description for details. Ledgerly additionally requires https access (it refuses plain `http://` addresses other than localhost), and unlike the others its token is entered in the app itself, not in the install form.
 
 The ports were chosen to not clash with any app in the official Runtipi store.
 
@@ -33,6 +34,7 @@ apps/
     config.json             # app metadata and install form fields
     docker-compose.yml      # schema v2 compose file with x-runtipi metadata
     data/                   # optional: copied into the app's data folder on install
+    build/                  # optional: docker build inputs for modified builds (see below)
     metadata/
       description.md        # shown on the app page
       logo.jpg              # square logo
@@ -40,6 +42,8 @@ __tests__/                  # bun test suite validating every app
 scripts/update-config.ts    # keeps config.json in sync when Renovate bumps an image
 renovate.json               # Renovate config tracking the pinned image tags
 ```
+
+Ledgerly ships a modified build: `.github/workflows/ledgerly.yml` builds the upstream release tag with `apps/ledgerly/build/multi-origin.patch` applied and publishes it as `ghcr.io/quebin31/ledgerly:<upstream-version>`, from which Renovate picks it up like any other image.
 
 See the Runtipi docs for the file formats: [config.json](https://runtipi.io/docs/reference/config-json), [dynamic compose](https://runtipi.io/docs/reference/dynamic-compose) and [creating your own app store](https://runtipi.io/docs/guides/create-your-own-app-store).
 
