@@ -1,0 +1,135 @@
+# Builds the Ledgerly image used by apps/ledgerly.
+#
+# Ledgerly's own image (ghcr.io/vcoderuss/ledgerly) enforces exactly one
+# LEDGERLY_ORIGIN, which cannot serve both a local and an exposed https
+# address. We build from the upstream release tag with
+# apps/ledgerly/build/multi-origin.patch applied (comma-separated origins),
+# and publish ghcr.io/<owner>/ledgerly:<upstream-version>.
+#
+# Runs daily; skips versions that are already published. A new upstream
+# release therefore produces a new image tag automatically, which Renovate
+# then picks up for apps/ledgerly/docker-compose.yml. If the patch no longer
+# applies, this workflow fails loudly instead of shipping an unpatched build.
+
+name: ledgerly
+
+on:
+  schedule:
+    - cron: "23 4 * * *"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Upstream tag to build (e.g. v1.3.0). Empty = latest release."
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: ledgerly
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Resolve upstream tag and image
+        id: resolve
+        run: |
+          tag="${{ inputs.tag }}"
+          if [ -z "$tag" ]; then
+            tag="$(curl -fsSL https://api.github.com/repos/VCodeRuss/ledgerly/releases/latest | jq -r .tag_name)"
+          fi
+          case "$tag" in v*) version="${tag#v}";; *) version="$tag";; esac
+          image="ghcr.io/$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')/ledgerly"
+          echo "tag=$tag" | tee -a "$GITHUB_OUTPUT"
+          echo "version=$version" | tee -a "$GITHUB_OUTPUT"
+          echo "image=$image" | tee -a "$GITHUB_OUTPUT"
+
+      - name: Skip if this version is already published
+        id: check
+        run: |
+          if docker manifest inspect "${{ steps.resolve.outputs.image }}:${{ steps.resolve.outputs.version }}" >/dev/null 2>&1; then
+            echo "skip=true" | tee -a "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" | tee -a "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout this store (contains the patch)
+        if: steps.check.outputs.skip != 'true'
+        uses: actions/checkout@v4
+        with:
+          path: store
+
+      - name: Checkout upstream Ledgerly
+        if: steps.check.outputs.skip != 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: VCodeRuss/ledgerly
+          ref: ${{ steps.resolve.outputs.tag }}
+          path: ledgerly
+
+      - name: Apply the multi-origin patch
+        if: steps.check.outputs.skip != 'true'
+        run: |
+          cd ledgerly
+          git apply --check "$GITHUB_WORKSPACE/store/apps/ledgerly/build/multi-origin.patch"
+          git apply "$GITHUB_WORKSPACE/store/apps/ledgerly/build/multi-origin.patch"
+
+      - name: Set up QEMU
+        if: steps.check.outputs.skip != 'true'
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Docker Buildx
+        if: steps.check.outputs.skip != 'true'
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        if: steps.check.outputs.skip != 'true'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push
+        if: steps.check.outputs.skip != 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: ./ledgerly
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.resolve.outputs.image }}:${{ steps.resolve.outputs.version }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Smoke test (amd64)
+        if: steps.check.outputs.skip != 'true'
+        run: |
+          image="${{ steps.resolve.outputs.image }}:${{ steps.resolve.outputs.version }}"
+          docker pull --platform linux/amd64 "$image"
+          docker run -d --name smoke -p 127.0.0.1:3001:3000 \
+            -e NODE_ENV=production -e DEMO=0 \
+            -e LEDGERLY_SESSION_SECRET=0000000000000000000000000000000000000000000000000000000000000000 \
+            -e LEDGERLY_ORIGIN=http://localhost:3001,http://127.0.0.1:3001 \
+            -e FIREFLY_URL=http://firefly:8080 \
+            -e FIREFLY_PUBLIC_URL=https://firefly.example.com \
+            "$image"
+          cleanup() { docker logs smoke || true; docker rm -f smoke >/dev/null || true; }
+          trap cleanup ERR
+          for i in $(seq 1 40); do
+            sleep 2
+            code="$(curl -s -o /dev/null -w '%{http_code}' -H 'Host: localhost:3001' http://127.0.0.1:3001/)"
+            if [ "$code" = 200 ]; then break; fi
+          done
+          test "$code" = 200 || { echo "Ledgerly did not come up"; false; }
+          # The patch: every listed origin is served.
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Host: 127.0.0.1:3001' http://127.0.0.1:3001/)" = 200
+          # Upstream behavior that must not regress: unlisted hosts are rejected.
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Host: evil.example' http://127.0.0.1:3001/)" = 403
+          # Cross-origin writes are still rejected; same-origin ones proceed (303 to /).
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Host: 127.0.0.1:3001' -H 'Origin: http://localhost:3001' --data 'token=x&url=http://firefly:8080' http://127.0.0.1:3001/api/session/connect)" = 403
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Host: 127.0.0.1:3001' -H 'Origin: http://127.0.0.1:3001' --data 'token=x&url=http://firefly:8080' http://127.0.0.1:3001/api/session/connect)" = 303
+          docker rm -f smoke >/dev/null
