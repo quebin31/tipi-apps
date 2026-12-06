@@ -1,15 +1,18 @@
 # Builds the Ledgerly image used by apps/ledgerly.
 #
-# Ledgerly's own image (ghcr.io/vcoderuss/ledgerly) enforces exactly one
-# LEDGERLY_ORIGIN, which cannot serve both a local and an exposed https
-# address. We build from the upstream release tag with
-# apps/ledgerly/build/multi-origin.patch applied (comma-separated origins),
-# and publish ghcr.io/<owner>/ledgerly:<upstream-version>.
+# Ledgerly's own image (ghcr.io/vcoderuss/ledgerly) lacks two behaviors used by
+# the Runtipi app: a single LEDGERLY_ORIGIN cannot serve both a local and an
+# exposed https address, and the editor requires a payee or payer instead of
+# defaulting an empty one to Firefly III's cash account. We build from the
+# upstream release tag with every patch in apps/ledgerly/build/ applied (see
+# the patch README) and publish ghcr.io/<owner>/ledgerly:<upstream-version>-r1.
+# The -r1 suffix marks this store's build; it is bumped when the patches change.
 #
 # Runs daily; skips versions that are already published. A new upstream
 # release therefore produces a new image tag automatically, which Renovate
-# then picks up for apps/ledgerly/docker-compose.yml. If the patch no longer
-# applies, this workflow fails loudly instead of shipping an unpatched build.
+# then picks up for apps/ledgerly/docker-compose.yml. Every patch must apply
+# and the patched tree must pass the upstream test suite; otherwise this
+# workflow fails loudly instead of shipping a broken build.
 
 name: ledgerly
 
@@ -31,6 +34,11 @@ on:
 permissions:
   contents: read
   packages: write
+
+env:
+  # Bump to -r2, -r3, ... whenever the apps/ledgerly/build patches change so
+  # existing installations pull the new image.
+  IMAGE_REVISION: r1
 
 concurrency:
   group: ledgerly
@@ -55,16 +63,18 @@ jobs:
           fi
           case "$tag" in v*) version="${tag#v}";; *) version="$tag";; esac
           image="ghcr.io/$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')/ledgerly"
+          full="${image}:${version}-${{ env.IMAGE_REVISION }}"
           echo "tag=$tag" | tee -a "$GITHUB_OUTPUT"
           echo "version=$version" | tee -a "$GITHUB_OUTPUT"
           echo "image=$image" | tee -a "$GITHUB_OUTPUT"
+          echo "full=$full" | tee -a "$GITHUB_OUTPUT"
 
       - name: Skip if this version is already published
         id: check
         run: |
           if [ "${{ inputs.force }}" = "true" ]; then
             echo "skip=false" | tee -a "$GITHUB_OUTPUT"
-          elif docker manifest inspect "${{ steps.resolve.outputs.image }}:${{ steps.resolve.outputs.version }}" >/dev/null 2>&1; then
+          elif docker manifest inspect "${{ steps.resolve.outputs.full }}" >/dev/null 2>&1; then
             echo "skip=true" | tee -a "$GITHUB_OUTPUT"
           else
             echo "skip=false" | tee -a "$GITHUB_OUTPUT"
@@ -84,12 +94,25 @@ jobs:
           ref: ${{ steps.resolve.outputs.tag }}
           path: ledgerly
 
-      - name: Apply the multi-origin patch
+      - name: Apply the patches
         if: steps.check.outputs.skip != 'true'
         run: |
           cd ledgerly
-          git apply --check "$GITHUB_WORKSPACE/store/apps/ledgerly/build/multi-origin.patch"
-          git apply "$GITHUB_WORKSPACE/store/apps/ledgerly/build/multi-origin.patch"
+          patches="$GITHUB_WORKSPACE"/store/apps/ledgerly/build/*.patch
+          for patch in $patches; do
+            git apply --check "$patch" || exit 1
+          done
+          for patch in $patches; do
+            echo "Applying $(basename "$patch")"
+            git apply "$patch"
+          done
+
+      - name: Test the patched tree
+        if: steps.check.outputs.skip != 'true'
+        run: |
+          cd ledgerly
+          npm ci --include=dev --engine-strict --no-audit --no-fund
+          npm test
 
       - name: Set up QEMU
         if: steps.check.outputs.skip != 'true'
@@ -114,14 +137,14 @@ jobs:
           context: ./ledgerly
           platforms: linux/amd64,linux/arm64
           push: true
-          tags: ${{ steps.resolve.outputs.image }}:${{ steps.resolve.outputs.version }}
+          tags: ${{ steps.resolve.outputs.full }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
       - name: Smoke test (amd64)
         if: steps.check.outputs.skip != 'true'
         run: |
-          image="${{ steps.resolve.outputs.image }}:${{ steps.resolve.outputs.version }}"
+          image="${{ steps.resolve.outputs.full }}"
           docker pull --platform linux/amd64 "$image"
           docker run -d --name smoke -p 127.0.0.1:3001:3000 \
             -e NODE_ENV=production -e DEMO=0 \

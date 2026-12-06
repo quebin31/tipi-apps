@@ -1,9 +1,9 @@
 services:
   ledgerly:
-    # Modified build (multi-origin support); built from upstream v1.3.0 plus
-    # apps/ledgerly/build/multi-origin.patch by .github/workflows/ledgerly.yml.
-    # See the app description for what that changes.
-    image: ghcr.io/quebin31/ledgerly:1.3.0
+    # Modified build (multi-origin support and cash-account payee/payer default);
+    # built from upstream v1.3.0 plus apps/ledgerly/build/*.patch by
+    # .github/workflows/ledgerly.yml. See the app description for what that changes.
+    image: ghcr.io/quebin31/ledgerly:1.3.0-r1
     init: true
     security_opt:
       - no-new-privileges:true
