@@ -18,10 +18,12 @@ git apply multi-origin.patch
 
 # cash-counterparty.patch
 
-Upstream Ledgerly (v1.3.0) requires the editor's other account: a withdrawal
+Upstream Ledgerly (the touched editor and account code is identical in
+v1.3.0 and v1.4.0) requires the editor's other account: a withdrawal
 must name a payee, a deposit must name a payer. Firefly III itself treats an
 empty payee or payer as its cash account ("(cash)") when the field is not
-sent, which is how its own editor behaves. This patch restores that default:
+sent, which is how its own editor behaves, and it never lists the cash
+account in its overviews or pickers. This patch restores both:
 
 - `lib/firefly/transaction-editor-model.ts` — the schema no longer requires
   the payee/payer. `splitBody()` sends the cash account's id when it is known
@@ -36,6 +38,12 @@ sent, which is how its own editor behaves. This patch restores that default:
   account's name for an empty field.
 - `lib/firefly/transaction-editor-api.ts` — clone validation skips the
   expense/revenue account check for cash peers.
+- `lib/firefly/accounts-model.ts` — `groupAccounts()` no longer lists the
+  cash account under Assets, the way Firefly III's overviews leave it out.
+- `components/features/recurring/recurrences-view.tsx` — the recurrence
+  source and destination pickers no longer offer the cash account.
+- `lib/firefly/liability-movement.ts` — the cash account no longer counts
+  as an eligible asset account for liability payments.
 - `components/features/transactions/transaction-editor-dialog.tsx` — the
   payee/payer picker shows "(cash)" as its empty choice, and the cash account
   is no longer offered as an asset account in the "Paid from" / "Receiving
@@ -44,6 +52,8 @@ sent, which is how its own editor behaves. This patch restores that default:
 - `tests/transaction-editor.test.ts` — covers creating, editing, cloning and
   previewing cash withdrawals and deposits, and the canonical cash account
   preference when several cash accounts exist.
+- `tests/accounts.test.ts` — covers that `groupAccounts()` drops the cash
+  account.
 
 # multi-origin.patch
 

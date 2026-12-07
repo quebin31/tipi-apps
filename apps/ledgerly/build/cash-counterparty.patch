@@ -1,3 +1,27 @@
+diff --git a/components/features/recurring/recurrences-view.tsx b/components/features/recurring/recurrences-view.tsx
+index 111c741..0aa1e2d 100644
+--- a/components/features/recurring/recurrences-view.tsx
++++ b/components/features/recurring/recurrences-view.tsx
+@@ -17,7 +17,7 @@ import { EmptyState } from "@/components/ui/empty-state";
+ import { Toast, useToast } from "@/components/ui/toast";
+ import { AccountValue, ErrorCard, ListSkeleton, More } from "../accounts/shared";
+ import { WindowedList } from "../accounts/windowed-list";
+-import { accountGroup, localDay } from "@/lib/firefly/accounts-model";
++import { accountGroup, isCashAccount, localDay } from "@/lib/firefly/accounts-model";
+ import { AccountApiError, nextPage } from "@/lib/firefly/accounts-api";
+ import { loadTransactionOptions } from "@/lib/firefly/transactions-api";
+ import { loadRecurrence, loadRecurrences, saveRecurrence } from "@/lib/firefly/recurrences-api";
+@@ -56,8 +56,8 @@ function EditorForm({existing,options,today,busy,setBusy,close,saved}:{existing?
+   const simple=!existing||isSimple(existing);
+   function set<K extends keyof RecurrenceForm>(key:K,value:RecurrenceForm[K]){setF(old=>({...old,[key]:value}));setErrors(old=>({...old,[key]:undefined}));}
+   const accounts=options.accounts.filter(a=>a.active===true);
+-  const source=accounts.filter(a=>accountGroup(a.type)===(f.type==="deposit"?"revenue":"asset"));
+-  const dest=accounts.filter(a=>accountGroup(a.type)===(f.type==="withdrawal"?"expense":"asset"));
++  const source=accounts.filter(a=>accountGroup(a.type)===(f.type==="deposit"?"revenue":"asset")&&!isCashAccount(a.type));
++  const dest=accounts.filter(a=>accountGroup(a.type)===(f.type==="withdrawal"?"expense":"asset")&&!isCashAccount(a.type));
+   const selectedSource=accounts.find(a=>a.id===f.sourceId),selectedDest=accounts.find(a=>a.id===f.destinationId);
+   const asset=f.type==="deposit"?selectedDest:selectedSource;
+   const otherAsset=f.type==="transfer"?selectedDest:undefined;
 diff --git a/components/features/transactions/transaction-editor-dialog.tsx b/components/features/transactions/transaction-editor-dialog.tsx
 index 1004c59..253db58 100644
 --- a/components/features/transactions/transaction-editor-dialog.tsx
@@ -30,10 +54,10 @@ index 1004c59..253db58 100644
            {!original&&i===0&&values.type==="transfer"&&(fields.length===1||!!values.goalId)&&<Field label="Savings goal (optional)" error={errors.goalId??errors["transactions.0.piggy_bank_id"]}><Select aria-label="Savings goal" value={values.goalId??""} onChange={e=>{form.setValue("goalId",e.target.value);resetErrors();}}><option value="">No goal</option>{values.goalId&&!goalOptions.data?.some(g=>g.id===values.goalId&&fields.length===1&&eligibleGoal(g,asset,destination))&&<option value={values.goalId}>Previously selected goal (choose No goal or restore eligible accounts)</option>}{fields.length===1&&goalOptions.data?.filter(g=>eligibleGoal(g,asset,destination)).map(g=><option key={g.id} value={g.id}>{g.name} · {g.currency.code}</option>)}</Select>{goalOptions.isPending&&<span className="block text-xs text-muted-foreground">Loading goals…</span>}{goalOptions.isError&&<span className="block text-xs text-destructive">Goal choices unavailable. <Button size="sm" variant="ghost" onClick={()=>void goalOptions.refetch()}>Retry</Button></span>}<span className="block text-xs text-muted-foreground">Single same-currency transfers to an active goal&apos;s sole linked account only. Goal-linked transfers are read-only after saving. Selecting a goal skips rules and webhooks for this transfer.</span></Field>}
            {values.type==="withdrawal"&&<Field label="Budget (optional)" error={fieldError(i,"budgetId")}><Select value={s.budgetId??""} disabled={budgetOptions.isPending||budgetOptions.isError} onChange={e=>form.setValue(`splits.${i}.budgetId`,e.target.value)}><option value="">No budget</option>{s.budgetId&&!budgetOptions.data?.some(b=>b.id===s.budgetId)&&<option value={s.budgetId}>{original?.splits[i].budget.name??"Existing budget (name unavailable)"}</option>}{budgetOptions.data?.filter(b=>b.active!==false||b.id===s.budgetId).map(b=><option key={b.id} value={b.id}>{b.name}{b.active===false?" (inactive)":""}</option>)}</Select>{budgetOptions.isPending&&<span className="text-xs text-muted-foreground">Loading budgets…</span>}{budgetOptions.isError&&<span className="text-xs text-destructive">Budget options unavailable. Existing assignment is unchanged. <Button size="sm" variant="ghost" onClick={()=>void budgetOptions.refetch()}>Retry</Button></span>}</Field>}
 diff --git a/lib/firefly/accounts-model.ts b/lib/firefly/accounts-model.ts
-index 9bfc156..6914c53 100644
+index 9bfc156..8ef6eea 100644
 --- a/lib/firefly/accounts-model.ts
 +++ b/lib/firefly/accounts-model.ts
-@@ -17,6 +17,14 @@ export function accountGroup(type: string): AccountType | null {
+@@ -17,9 +17,18 @@ export function accountGroup(type: string): AccountType | null {
    if (type === "expense" || type === "revenue") return type;
    return null;
  }
@@ -45,9 +69,35 @@ index 9bfc156..6914c53 100644
 +export function cashAccount(accounts: Account[]): Account | undefined {
 +  return accounts.find(a => isCashAccount(a.type) && a.name === "Cash account") ?? accounts.find(a => isCashAccount(a.type));
 +}
++// Firefly III never lists its cash account; follow that.
  export function groupAccounts(items: Account[]) {
    return accountTypes.map(type => {
-     const grouped = items.filter(item => accountGroup(item.type) === type);
+-    const grouped = items.filter(item => accountGroup(item.type) === type);
++    const grouped = items.filter(item => accountGroup(item.type) === type && !isCashAccount(item.type));
+     return { type, items: type === "asset" || type === "liability" ? grouped.sort(compareAccountOrder) : grouped };
+   });
+ }
+diff --git a/lib/firefly/liability-movement.ts b/lib/firefly/liability-movement.ts
+index bc22aa3..12357fc 100644
+--- a/lib/firefly/liability-movement.ts
++++ b/lib/firefly/liability-movement.ts
+@@ -1,6 +1,6 @@
+ import type { Account, Transaction } from "./mappers";
+ import type { components } from "./generated/schema";
+-import { accountGroup, isLiabilityDirection } from "./accounts-model";
++import { accountGroup, isCashAccount, isLiabilityDirection } from "./accounts-model";
+ import { compareDecimal, decimalString } from "../money/decimal";
+ import { transferAmountError } from "./transfer-model";
+ 
+@@ -12,7 +12,7 @@ export function actionsFor(account: Account): LiabilityAction[] {
+   return account.liabilityDirection === "debit" ? ["borrow", "repay"] : ["lend", "receive"];
+ }
+ export function eligibleLiabilityAsset(liability: Account, asset: Account) {
+-  return accountGroup(asset.type) === "asset" && asset.active === true && asset.id !== liability.id && !!liability.currency.code && asset.currency.code === liability.currency.code && asset.currency.decimalPlaces === liability.currency.decimalPlaces;
++  return !isCashAccount(asset.type) && accountGroup(asset.type) === "asset" && asset.active === true && asset.id !== liability.id && !!liability.currency.code && asset.currency.code === liability.currency.code && asset.currency.decimalPlaces === liability.currency.decimalPlaces;
+ }
+ export function movementError(liability: Account, asset: Account | undefined, form: LiabilityMovement): string | null {
+   if (!actionsFor(liability).includes(form.action)) return "This action is not available for the current liability direction or status.";
 diff --git a/lib/firefly/transaction-editor-api.ts b/lib/firefly/transaction-editor-api.ts
 index 6e41496..d51dcfe 100644
 --- a/lib/firefly/transaction-editor-api.ts
@@ -62,7 +112,7 @@ index 6e41496..d51dcfe 100644
          const before=accounts.filter(a=>a.name===s.counterparty&&accountGroup(a.type)===kind);
          const after=fresh.accounts.filter(a=>a.name===s.counterparty&&accountGroup(a.type)===kind);
 diff --git a/lib/firefly/transaction-editor-model.ts b/lib/firefly/transaction-editor-model.ts
-index 0e261c1..c799a9e 100644
+index 0e261c1..a222144 100644
 --- a/lib/firefly/transaction-editor-model.ts
 +++ b/lib/firefly/transaction-editor-model.ts
 @@ -7,7 +7,7 @@ import type { components } from "./generated/schema";
@@ -156,8 +206,25 @@ index 0e261c1..c799a9e 100644
    return mapTransaction({type:"transactions",id,attributes:{group_title:v.title||null,transactions:splits}});
  }
  export function optimisticPages(pages:Page<Transaction>[],filters:Filters,id:string,preview:Transaction|null, editing=false) {
+diff --git a/tests/accounts.test.ts b/tests/accounts.test.ts
+index dd9b70b..b6ff6c5 100644
+--- a/tests/accounts.test.ts
++++ b/tests/accounts.test.ts
+@@ -165,10 +165,10 @@ describe("M1.3 counterparty periods and search", () => {
+ describe("M1.4 native account order and status", () => {
+   const sample = (id: string, order: number | null, type = "asset", active: boolean | null = true) => mapAccount({ ...fixtures.accounts[0], id, attributes: { ...fixtures.accounts[0].attributes, name: `Account ${id}`, type, active, order } });
+   it("maps native zero and null positions and sorts only ordered account groups", () => {
+-    const rows = [sample("2",2),sample("1",0),sample("3",null),sample("4",1,"expense"),sample("5",0,"expense")];
++    const rows = [sample("2",2),sample("1",0),sample("3",null),sample("4",1,"expense"),sample("5",0,"expense"),sample("6",3,"cash")];
+     expect(groupAccounts(rows)[0].items.map(a=>a.id)).toEqual(["1","2","3"]);
+     expect(groupAccounts(rows)[1].items.map(a=>a.id)).toEqual(["4","5"]);
+-    expect(rows.map(a=>a.id)).toEqual(["2","1","3","4","5"]);
++    expect(rows.map(a=>a.id)).toEqual(["2","1","3","4","5","6"]);
+   });
+   it("only offers native positions in active compatible accounts", () => {
+     const a=sample("1",1), b=sample("2",0), c=sample("3",10,"asset",false), d=sample("4",2,"expense"), e=sample("5",null), f=sample("6",3,"cash");
 diff --git a/tests/transaction-editor.test.ts b/tests/transaction-editor.test.ts
-index 55f21dc..0f0d1b6 100644
+index 55f21dc..e82ed32 100644
 --- a/tests/transaction-editor.test.ts
 +++ b/tests/transaction-editor.test.ts
 @@ -1,11 +1,17 @@

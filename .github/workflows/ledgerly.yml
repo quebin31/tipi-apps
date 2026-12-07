@@ -5,8 +5,8 @@
 # exposed https address, and the editor requires a payee or payer instead of
 # defaulting an empty one to Firefly III's cash account. We build from the
 # upstream release tag with every patch in apps/ledgerly/build/ applied (see
-# the patch README) and publish ghcr.io/<owner>/ledgerly:<upstream-version>-r2.
-# The -r2 suffix marks this store's build; it is bumped when the patches change.
+# the patch README) and publish ghcr.io/<owner>/ledgerly:<upstream-version>-r3.
+# The -r3 suffix marks this store's build; it is bumped when the patches change.
 #
 # Runs daily; skips versions that are already published. A new upstream
 # release therefore produces a new image tag automatically, which Renovate
@@ -38,7 +38,7 @@ permissions:
 env:
   # Bump to -r2, -r3, ... whenever the apps/ledgerly/build patches change so
   # existing installations pull the new image.
-  IMAGE_REVISION: r2
+  IMAGE_REVISION: r3
 
 concurrency:
   group: ledgerly
