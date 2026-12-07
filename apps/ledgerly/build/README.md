@@ -1,10 +1,10 @@
 # Patches
 
-The image (`ghcr.io/quebin31/ledgerly:<upstream-version>-r1`) is built by
+The image (`ghcr.io/quebin31/ledgerly:<upstream-version>-r2`) is built by
 `.github/workflows/ledgerly.yml` from the upstream release tag with every
 `*.patch` file in this directory applied in alphabetical order, then the
 patched tree must pass Ledgerly's own test suite (`npm test`) before the
-image is published. The `-r1` suffix in `IMAGE_REVISION` (workflow env) is
+image is published. The `-r2` suffix in `IMAGE_REVISION` (workflow env) is
 bumped when a patch changes, so existing installations pull the new image.
 Renovate tracks the suffixed tags only (`renovate.json` pins a regex
 versioning for this image), so plain upstream tags never match.
@@ -26,7 +26,9 @@ sent, which is how its own editor behaves. This patch restores that default:
 - `lib/firefly/transaction-editor-model.ts` — the schema no longer requires
   the payee/payer. `splitBody()` sends the cash account's id when it is known
   (so updates can also switch to it), otherwise the empty name field that
-  Firefly III resolves to the cash account on create and update. `formFromGroup()`
+  Firefly III resolves to the cash account on create and update. The cash
+  account lookup prefers Firefly III's canonical `Cash account` name when
+  several cash accounts exist. `formFromGroup()`
   reads an existing cash peer as an empty field, and `updateBody()` compares
   peers by resolved ids and names so an untouched cash peer is not rewritten.
   `cloneForm()` clones cash transactions, `accountChoices()` keeps the cash
@@ -40,7 +42,8 @@ sent, which is how its own editor behaves. This patch restores that default:
   account" / transfer pickers (it cannot be a withdrawal source or a transfer
   endpoint).
 - `tests/transaction-editor.test.ts` — covers creating, editing, cloning and
-  previewing cash withdrawals and deposits.
+  previewing cash withdrawals and deposits, and the canonical cash account
+  preference when several cash accounts exist.
 
 # multi-origin.patch
 
