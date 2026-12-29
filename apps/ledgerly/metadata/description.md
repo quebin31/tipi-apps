@@ -4,10 +4,6 @@
 
 Ledgerly is an unofficial, independent project and is not affiliated with or endorsed by Firefly III. **An existing Firefly III installation is required.** The tested backend is Firefly III 6.7.8 (REST API v1). Back up your Firefly III installation before trying any new frontend, and start with a disposable instance if possible.
 
-## About this modified build
-
-This app ships a build of Ledgerly **v1.3.0** made from the upstream source plus one patch: `LEDGERLY_ORIGIN` accepts a comma-separated list of origins (for example an internal and an external https address), instead of exactly one. Nothing else is changed; the cross-origin checks themselves stay as strict as upstream, just per host. The patch is published in this store's repository at `apps/ledgerly/build/multi-origin.patch`, and the image is built automatically from the upstream release tag (see `.github/workflows/ledgerly.yml`). You can also use the unmodified upstream image with a single origin — the fields below work the same way.
-
 Ledgerly is licensed under [GNU AGPLv3 only](https://github.com/VCodeRuss/ledgerly/blob/main/LICENSE). Third-party material retains its applicable terms.
 
 ## Requirements

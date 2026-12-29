@@ -8,9 +8,9 @@
   "categories": [
     "finance"
   ],
-  "description": "Ledgerly is a modern, self-hosted web interface for Firefly III: a redesigned dashboard, responsive navigation and a consistent light and dark interface. It talks to your existing Firefly III through its REST API and keeps your accounts, transactions and database; it has no financial database of its own. This app ships a modified build of Ledgerly that additionally accepts several https hostnames (for example an internal and an external address) and, like the original interface, lets the transaction editor leave the payee or payer empty to record it against Firefly III's cash account.",
-  "tipi_version": 4,
-  "version": "1.4.0-r3",
+  "description": "Ledgerly is a modern, self-hosted web interface for Firefly III: a redesigned dashboard, responsive navigation and a consistent light and dark interface. It talks to your existing Firefly III through its REST API and keeps your accounts, transactions and database; it has no financial database of its own. It can be opened at several https addresses (for example an internal and an external one), and the transaction editor lets you leave the payee or payer empty to record it against Firefly III's cash account.",
+  "tipi_version": 5,
+  "version": "1.4.1",
   "source": "https://github.com/VCodeRuss/ledgerly",
   "website": "https://github.com/VCodeRuss/ledgerly",
   "exposable": true,
@@ -71,5 +71,5 @@
     }
   ],
   "created_at": 1796523423826,
-  "updated_at": 1796670605762
+  "updated_at": 1798513018362
 }
